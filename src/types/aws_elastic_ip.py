@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from chaddr.proxy import boto_config
+from chaddr.proxy import boto_config, ensure_boto_importable
 from chaddr.types.base import (
     AddressTypeHandler,
     DiagnoseItem,
@@ -33,6 +33,7 @@ class AwsElasticIpHandler(AddressTypeHandler):
         return REGION_ALIASES.get(region, region)
 
     def _client(self):
+        ensure_boto_importable()
         import boto3
 
         kwargs: dict = {}

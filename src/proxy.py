@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import sys
 from typing import Any
 from urllib.parse import urlparse
 
@@ -15,6 +16,32 @@ _PROXY_ENV_KEYS = (
     "ALL_PROXY",
     "all_proxy",
 )
+
+
+def ensure_boto_importable() -> None:
+    """Avoid botocore crashing when pyOpenSSL is incompatible with cryptography.
+
+    botocore imports ``urllib3.contrib.pyopenssl`` only to grab the original
+    ``SSLContext``; that import loads OpenSSL.  Newer cryptography (e.g. 46+)
+    dropped ``GEN_EMAIL`` from the OpenSSL bindings, which breaks older
+    pyOpenSSL with ``AttributeError`` (not ``ImportError``), so botocore's
+    fallback never runs.  Stub the module so botocore uses stdlib SSL.
+    """
+    if "urllib3.contrib.pyopenssl" in sys.modules:
+        return
+    try:
+        import OpenSSL  # noqa: F401
+    except ImportError:
+        return
+    except AttributeError:
+        pass
+    else:
+        return
+
+    import urllib3.contrib  # noqa: F401
+
+    # type(sys) is the module type; avoid "import types" (shadowed by src/types).
+    sys.modules["urllib3.contrib.pyopenssl"] = type(sys)("urllib3.contrib.pyopenssl")
 
 
 def _normalize_proxy_url(url: str) -> str:
@@ -61,6 +88,7 @@ def requests_proxies(proxy: str | None) -> dict[str, str] | None:
 def boto_config(proxy: str | None) -> Any | None:
     if not proxy:
         return None
+    ensure_boto_importable()
     try:
         from botocore.config import Config
     except ImportError:

@@ -5,6 +5,7 @@
 
 from __future__ import annotations
 
+import sys
 import unittest
 from unittest.mock import patch
 
@@ -16,6 +17,7 @@ from chaddr.profile import (
     parse_history_addr_args,
 )
 from chaddr.profile_lexer import parse_shell_words
+from chaddr.proxy import ensure_boto_importable
 from chaddr.public_ip import _pick_majority, fetch_public_ip
 
 
@@ -130,6 +132,30 @@ class PublicIpTests(unittest.TestCase):
             with self.assertRaises(RuntimeError) as ctx:
                 fetch_public_ip(total_timeout=2.0, stagger=0.0)
         self.assertIn("consensus", str(ctx.exception).lower())
+
+
+class BotoImportShieldTests(unittest.TestCase):
+    def test_stubs_broken_pyopenssl(self) -> None:
+        key = "urllib3.contrib.pyopenssl"
+        saved = sys.modules.get(key)
+        sys.modules.pop(key, None)
+        real_import = __import__
+
+        def fake_import(name, globals=None, locals=None, fromlist=(), level=0):
+            if name == "OpenSSL" or name.startswith("OpenSSL."):
+                raise AttributeError("module 'lib' has no attribute 'GEN_EMAIL'")
+            return real_import(name, globals, locals, fromlist, level)
+
+        try:
+            with patch("builtins.__import__", side_effect=fake_import):
+                ensure_boto_importable()
+            self.assertIn(key, sys.modules)
+            self.assertFalse(hasattr(sys.modules[key], "orig_util_SSLContext"))
+        finally:
+            if saved is None:
+                sys.modules.pop(key, None)
+            else:
+                sys.modules[key] = saved
 
 
 if __name__ == "__main__":
