@@ -47,6 +47,7 @@ chaddr_py_sources = files(
   'types/__init__.py',
   'types/aliyun_elastic_ip.py',
   'types/aws_elastic_ip.py',
+  'types/gcp_external_ip.py',
   'types/base.py',
   'types/bind_db.py',
   'types/changelog.py',

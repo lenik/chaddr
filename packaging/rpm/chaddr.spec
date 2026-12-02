@@ -23,6 +23,7 @@ BuildRequires:  bash-completion
 BuildRequires:  asciidoctor
 Requires:       python3
 Requires:       python3-boto3
+Requires:       python3-google-auth
 Requires:       python3-paramiko
 Requires:       python3-requests
 Requires:       python3-socks
@@ -30,10 +31,10 @@ Requires:       python3-wxgtk4.0
 Requires:       policykit-1
 
 %description
-chaddr coordinates updates across AWS/Aliyun Elastic IP, Namecheap
-registered nameservers, hosts files, BIND zone databases, and OpenWrt
-router Shadowsocks remote servers from declarative profile files.
-It provides a wxWidgets GUI and a scriptable CLI.
+chaddr coordinates updates across AWS/Aliyun Elastic IP, GCP external
+IP, Namecheap registered nameservers, hosts files, BIND zone databases,
+and OpenWrt router Shadowsocks remote servers from declarative profile
+files. It provides a wxWidgets GUI and a scriptable CLI.
 .
 Protected file updates from the GUI may prompt for elevation through
 pkexec, gksudo, or kdesudo.

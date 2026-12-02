@@ -68,7 +68,10 @@ class AddressEditFrame(
         self.logger = logging.getLogger("chaddr")
         self.logger.setLevel(logging.DEBUG)
         self._worker: threading.Thread | None = None
-        self._proxy_backup = apply_proxy_env(proxy)
+        self._proxy_backup = apply_proxy_env(
+            proxy,
+            (cli_options or {}).get("proxy_mode"),
+        )
         self._current_action = "Ready"
         self._resource_count = 0
         self._warning_count = 0

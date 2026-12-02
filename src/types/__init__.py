@@ -6,6 +6,7 @@ from chaddr.types.base import AddressTypeHandler, DiagnoseItem, DiagnoseResult, 
 from chaddr.profile_lexer import canonical_ws_tokens
 from chaddr.types.aws_elastic_ip import AwsElasticIpHandler
 from chaddr.types.aliyun_elastic_ip import AliyunElasticIpHandler
+from chaddr.types.gcp_external_ip import GcpExternalIpHandler
 from chaddr.types.registered_nameserver import RegisteredNameserverHandler
 from chaddr.types.hosts_file import HostsFileHandler
 from chaddr.types.bind_db import BindDbHandler
@@ -16,6 +17,7 @@ from chaddr.types.router import RouterHandler
 HANDLERS: dict[str, type[AddressTypeHandler]] = {
     "aws elastic ip": AwsElasticIpHandler,
     "aliyun elastic ip": AliyunElasticIpHandler,
+    "gcp external ip": GcpExternalIpHandler,
     "registered nameserver": RegisteredNameserverHandler,
     "hosts file": HostsFileHandler,
     "zone file": BindDbHandler,

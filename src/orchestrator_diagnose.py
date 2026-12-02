@@ -86,7 +86,7 @@ def _diagnose_instance_from_block(
                 "instance",
                 False,
                 f"unsupported from type: {from_type!r}",
-                "Use from: ec2 nic, from: ec2, from: aliyun nic, or from: aliyun.",
+                "Use from: ec2/gcp/aliyun (or … nic / … instance).",
             )
         )
         return DiagnoseResult(f"from: {from_type}", "issues found", False, items, addresses)
@@ -99,8 +99,10 @@ def _diagnose_instance_from_block(
         for item in handler_diag.items:
             if item.label in (
                 "region",
+                "project",
                 "aws api",
                 "aliyun api",
+                "gcp api",
                 "instance",
                 "instance lookup",
                 "nic",
@@ -109,10 +111,14 @@ def _diagnose_instance_from_block(
                 "ec2 nic",
                 "aliyun",
                 "aliyun nic",
+                "gcp",
+                "gcp nic",
                 "ec2 lookup",
                 "ec2 nic lookup",
                 "aliyun lookup",
                 "aliyun nic lookup",
+                "gcp lookup",
+                "gcp nic lookup",
             ):
                 items.append(item)
         if not addresses:
@@ -197,7 +203,12 @@ def _check_address_consistency(
     for result in results:
         if result.type_name.startswith("from:"):
             continue
-        if result.type_name in ("aws elastic ip", "aliyun elastic ip", "registered nameserver"):
+        if result.type_name in (
+            "aws elastic ip",
+            "aliyun elastic ip",
+            "gcp external ip",
+            "registered nameserver",
+        ):
             continue
         type_v4 = {ip for ip in result.addresses if is_ipv4(ip)}
         type_v6 = {ip for ip in result.addresses if is_ipv6(ip)}

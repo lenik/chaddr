@@ -19,7 +19,7 @@ chaddr - change or reallocate profile-managed IP addresses
 
 *chaddr* reads one or more profile files and coordinates updates across cloud APIs, DNS/name servers, local *hosts*(5), and BIND zone files. Without CLI action flags it opens a graphical editor.
 
-Profiles live in _~/.config/chaddr/profile_ by default. Override with the *CHADDR_PROFILE_DIR* environment variable. Example profiles ship in _/usr/share/chaddr/profile_ when installed from a package, or in _profile/_ in a source checkout. On first run, an empty user profile directory is seeded from those examples. Each profile lists resource blocks such as AWS Elastic IP, Namecheap registered nameservers, hosts files, and BIND db files.
+Profiles live in _~/.config/chaddr/profile_ by default. Override with the *CHADDR_PROFILE_DIR* environment variable. Example profiles ship in _/usr/share/chaddr/profile_ when installed from a package, or in _profile/_ in a source checkout. On first run, an empty user profile directory is seeded from those examples. Each profile lists resource blocks such as AWS/Aliyun Elastic IP, GCP external IP, Namecheap registered nameservers, hosts files, and BIND db files.
 
 == OPTIONS
 
@@ -48,7 +48,7 @@ Profiles live in _~/.config/chaddr/profile_ by default. Override with the *CHADD
 
 == CONFIGURATION
 
-Configuration is JSON. Copy _chaddr.conf.template_ to _chaddr.conf_ and fill in credentials. Keys include AWS, Aliyun, and Namecheap API settings, optional *proxy,* and *client_ip* with a one-hour cache expiry when auto-detected.
+Configuration is JSON. Copy _chaddr.conf.template_ to _chaddr.conf_ and fill in credentials. Keys include AWS, Aliyun, GCP (*gcp_project*, *gcp_credentials*), and Namecheap API settings, optional *proxy,* and *client_ip* with a one-hour cache expiry when auto-detected.
 
 Set *namecheap_whitelist* to _disabled_ (the default) to skip portal-based IP whitelisting. Set it to _portal_ to retry through the Namecheap web UI when API calls fail because the client IP is not whitelisted.
 
@@ -68,6 +68,9 @@ resolve: example.example.com
 type: aws elastic ip
 region: us-east-1
 
+type: gcp external ip
+region: asia-northeast1-b
+
 type: registered nameserver
 api: namecheap
 ns: ns1.example.com, ns2.example.com
@@ -80,7 +83,7 @@ path: /var/cache/bind/db.example.com
 ....
 ____
 
-*from: resolve* with a hostname to discover current addresses. Profiles may also use *from: ec2 nic* / *from: aliyun nic* (with *nic:* ENI id), or *from: ec2* / *from: aliyun* (aliases *ec2 instance* / *aliyun instance*; with *instance:* ID) to read public IPv4 from the cloud API. Prefer NIC scope when an instance has multiple ENIs; instance-scope renew only updates IPs present in *history-addr*. See *chaddr-profile*(5) for the full profile syntax, header fields, resource types, and examples. A trailing *\* continues a line on the next physical line. Spare addresses from earlier handlers or the GUI help match old IPs in hosts files, zone files, and plain *file* entries.
+*from: resolve* with a hostname to discover current addresses. Profiles may also use *from: ec2 nic* / *from: aliyun nic* (with *nic:* ENI id), *from: gcp nic* (with *nic:* *nic0*/*nic1*), or *from: ec2* / *from: aliyun* / *from: gcp* (aliases *… instance*; with *instance:* ID) to read public IPv4 from the cloud API. Prefer NIC scope when an instance has multiple NICs; instance-scope renew only updates IPs present in *history-addr*. See *chaddr-profile*(5) for the full profile syntax, header fields, resource types, and examples. A trailing *\* continues a line on the next physical line. Spare addresses from earlier handlers or the GUI help match old IPs in hosts files, zone files, and plain *file* entries.
 
 == GUI
 

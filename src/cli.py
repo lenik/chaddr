@@ -16,7 +16,7 @@ from chaddr.gui.app import run_gui
 from chaddr.i18n import _, init_i18n
 from chaddr.orchestrator import apply_address_profile, diagnose_profile, reallocate_profile
 from chaddr.profile import Profile, ensure_profile_dir, list_profiles, list_profile_candidate_addresses, load_profile
-from chaddr.proxy import apply_proxy_env, log_proxy_hint, restore_proxy_env
+from chaddr.proxy import apply_proxy_env, log_proxy_hint, normalize_proxy_mode, restore_proxy_env
 from chaddr.types import get_handler_class
 
 
@@ -65,6 +65,11 @@ def _build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--proxy",
         help=_("Proxy URL, e.g. socks5://127.0.0.1:1080 or http://127.0.0.1:8080"),
+    )
+    parser.add_argument(
+        "--proxy-mode",
+        choices=("auto", "always"),
+        help=_("Proxy mode: auto (default, only blocked hosts) or always"),
     )
     parser.add_argument(
         "--diagnose",
@@ -265,12 +270,17 @@ def main(argv: list[str] | None = None) -> int:
 
     cli_options = _merge_options(config_options, flag_options)
     proxy = args.proxy or config_proxy
+    if args.proxy_mode:
+        cli_options["proxy_mode"] = normalize_proxy_mode(args.proxy_mode)
+    else:
+        cli_options["proxy_mode"] = normalize_proxy_mode(cli_options.get("proxy_mode"))
+    proxy_mode = cli_options["proxy_mode"]
 
     if config_path:
         logger.info("Config: %s", config_path)
 
-    proxy_backup = apply_proxy_env(proxy)
-    logger.info(log_proxy_hint(proxy))
+    proxy_backup = apply_proxy_env(proxy, proxy_mode)
+    logger.info(log_proxy_hint(proxy, proxy_mode))
 
     ensure_profile_dir()
 

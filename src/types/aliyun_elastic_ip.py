@@ -13,7 +13,7 @@ from urllib.parse import quote
 
 import requests
 
-from chaddr.proxy import requests_proxies
+from chaddr.proxy import normalize_proxy_mode, requests_proxies
 from chaddr.types.base import (
     AddressTypeHandler,
     DiagnoseItem,
@@ -99,7 +99,16 @@ class AliyunElasticIpHandler(AddressTypeHandler):
             params.update(extra)
         params["Signature"] = self._sign(params, secret_key)
         url = f"https://ecs.{region}.aliyuncs.com"
-        response = requests.get(url, params=params, timeout=60, proxies=requests_proxies(self.proxy))
+        response = requests.get(
+            url,
+            params=params,
+            timeout=60,
+            proxies=requests_proxies(
+                self.proxy,
+                normalize_proxy_mode(self.options.get("proxy_mode")),
+                url=url,
+            ),
+        )
         try:
             payload = response.json()
         except ValueError:

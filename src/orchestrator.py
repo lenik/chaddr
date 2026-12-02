@@ -58,8 +58,8 @@ def _build_handlers(
             raise ValueError(f"unsupported type {entry.type!r} in profile {profile.name}")
         config = dict(entry.config)
         entry_type = canonical_ws_tokens(entry.type).lower()
-        if entry_type in ("aws elastic ip", "aliyun elastic ip") and cloud_opts:
-            # from: ec2/aliyun [nic|instance] identity merges into renew/diagnose handlers.
+        if entry_type in ("aws elastic ip", "aliyun elastic ip", "gcp external ip") and cloud_opts:
+            # from: ec2/aliyun/gcp [nic|instance] identity merges into renew/diagnose handlers.
             config = {**config, **cloud_opts}
         handler = create_handler(entry.type, config, options, proxy, logger)
         handler.set_profile_context(profile.name, profile.path)
@@ -231,7 +231,7 @@ def apply_address_profile(
             if result.addresses:
                 log.info("    addresses: %s", ", ".join(result.addresses))
         for result in diagnose.diagnose_results:
-            if result.type_name in ("aws elastic ip", "aliyun elastic ip"):
+            if result.type_name in ("aws elastic ip", "aliyun elastic ip", "gcp external ip"):
                 v4 = next((ip for ip in result.addresses if is_ipv4(ip)), None)
                 if v4:
                     old_addresses = AddressSet(ipv4=v4, ipv6=old_addresses.ipv6)
@@ -249,7 +249,7 @@ def apply_address_profile(
             return ProfileRunResult(
                 profile.name,
                 False,
-                "could not determine current addresses; add from: resolve or from: ec2 nic/ec2",
+                "could not determine current addresses; add from: resolve or from: ec2/gcp nic",
                 diagnose_results,
             )
 

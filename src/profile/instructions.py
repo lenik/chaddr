@@ -19,6 +19,7 @@ _TYPE_SUMMARY_LABELS = {
     "registered nameserver": "nameserver",
     "aws elastic ip": "aws elastic ip",
     "aliyun elastic ip": "aliyun elastic ip",
+    "gcp external ip": "gcp external ip",
     "file": "file",
     "changelog": "changelog",
     "router": "router",
@@ -50,7 +51,7 @@ def _instruction_detail(type_name: str, options: dict[str, str], *, kind: str) -
                 or options.get("network_interface_id")
                 or ""
             )
-        if lower in ("ec2", "aliyun") or lower.endswith(" instance") or "instance" in lower:
+        if lower in ("ec2", "aliyun", "gcp") or lower.endswith(" instance") or "instance" in lower:
             return options.get("instance") or options.get("instance_id") or ""
         return next(iter(options.values()), "") if options else ""
 

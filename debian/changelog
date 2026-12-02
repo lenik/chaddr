@@ -1,3 +1,19 @@
+chaddr (1.2.0) testing; urgency=medium
+
+  * Add gcp external ip type (diagnose/renew) with from: gcp / gcp nic.
+  * Profile nic: uses Compute API names nic0/nic1; ens4 aliases nic0.
+  * Config: gcp_project, gcp_credentials (service-account JSON; ADC fallback).
+    Compute Engine does not accept API keys.
+  * GUI: remember last selected profile in chaddr.conf across restarts.
+  * GCP diagnose: clear guidance when google-auth is missing.
+  * Proxy mode always|auto (default): auto only proxies blocked hosts
+    (Google, YouTube, …).
+  * GCP: gcp_credentials optional; fall back to ADC then gcloud auth
+    login (print-access-token).
+  * Meson install-debug: symlink /usr chaddr into the build tree.
+
+ -- Lenik (谢继雷) <lenik@bodz.net>  Mon, 30 Nov 2026 17:27:28 +0800
+
 chaddr (1.1.3) testing; urgency=medium
 
   * AWS renew: tolerate broken pyOpenSSL/cryptography (GEN_EMAIL) so

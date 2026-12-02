@@ -15,6 +15,9 @@ INSTANCE_FROM_HANDLERS: dict[str, str] = {
     "aliyun": "aliyun elastic ip",
     "aliyun instance": "aliyun elastic ip",
     "aliyun nic": "aliyun elastic ip",
+    "gcp": "gcp external ip",
+    "gcp instance": "gcp external ip",
+    "gcp nic": "gcp external ip",
 }
 
 # Canonical GUI / address-panel source labels for cloud from: blocks.
@@ -25,6 +28,9 @@ FROM_TYPE_SOURCE_LABELS: dict[str, str] = {
     "aliyun": "aliyun",
     "aliyun instance": "aliyun",
     "aliyun nic": "aliyun nic",
+    "gcp": "gcp",
+    "gcp instance": "gcp",
+    "gcp nic": "gcp nic",
 }
 
 
@@ -53,7 +59,7 @@ def cloud_from_block_options(profile: Profile) -> dict[str, str]:
 
 
 def ec2_from_block_options(profile: Profile) -> dict[str, str]:
-    """Backward-compatible alias for cloud_from_block_options (AWS + Aliyun)."""
+    """Backward-compatible alias for cloud_from_block_options (AWS + Aliyun + GCP)."""
     return cloud_from_block_options(profile)
 
 

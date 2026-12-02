@@ -8,11 +8,18 @@ import wx
 
 from chaddr.config import CONFIG_FILENAME
 from chaddr.gui.theme import mono_font, ui_font
+from chaddr.proxy import PROXY_MODE_ALWAYS, PROXY_MODE_AUTO, normalize_proxy_mode
 
 
 class PreferencesDialog(wx.Dialog):
-    def __init__(self, parent: wx.Window, proxy: str | None, config_path: Path | None) -> None:
-        super().__init__(parent, title="Preferences", size=(500, 240))
+    def __init__(
+        self,
+        parent: wx.Window,
+        proxy: str | None,
+        config_path: Path | None,
+        proxy_mode: str | None = None,
+    ) -> None:
+        super().__init__(parent, title="Preferences", size=(520, 280))
         self.config_path = config_path
         panel = wx.Panel(self)
         panel.SetFont(ui_font(10))
@@ -26,9 +33,21 @@ class PreferencesDialog(wx.Dialog):
         self.proxy_ctrl.SetFont(mono_font(10))
         row.Add(self.proxy_ctrl, 1, wx.EXPAND)
         proxy_sizer.Add(row, 0, wx.EXPAND | wx.ALL, 8)
+
+        mode_row = wx.BoxSizer(wx.HORIZONTAL)
+        mode_row.Add(wx.StaticText(panel, label="Mode:"), 0, wx.ALIGN_CENTER_VERTICAL | wx.RIGHT, 8)
+        self.mode_choice = wx.Choice(panel, choices=[PROXY_MODE_AUTO, PROXY_MODE_ALWAYS])
+        mode = normalize_proxy_mode(proxy_mode)
+        self.mode_choice.SetSelection(0 if mode == PROXY_MODE_AUTO else 1)
+        mode_row.Add(self.mode_choice, 0, wx.ALIGN_CENTER_VERTICAL)
+        proxy_sizer.Add(mode_row, 0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.BOTTOM, 8)
+
         hint = wx.StaticText(
             panel,
-            label="e.g. socks5://127.0.0.1:1080 or http://127.0.0.1:8080",
+            label=(
+                "e.g. http://127.0.0.1:8118 — auto: only Google/YouTube/…; "
+                "always: every request"
+            ),
         )
         hint.SetFont(ui_font(9))
         proxy_sizer.Add(hint, 0, wx.LEFT | wx.RIGHT | wx.BOTTOM, 8)
@@ -62,6 +81,7 @@ class PreferencesDialog(wx.Dialog):
     def _on_save(self, _evt) -> None:
         parent = self.GetParent()
         proxy = self.proxy_ctrl.GetValue().strip() or None
+        mode = self.get_proxy_mode()
         # Duck-type AddressEditFrame to avoid circular import with frame.py.
         if hasattr(parent, "apply_proxy") and hasattr(parent, "config_path"):
             if not parent.config_path:
@@ -78,9 +98,15 @@ class PreferencesDialog(wx.Dialog):
                     return
                 parent.config_path = Path(dialog.GetPath())
                 dialog.Destroy()
-            parent.apply_proxy(proxy, save_to_config=True)
+            parent.apply_proxy(proxy, save_to_config=True, proxy_mode=mode)
         self.EndModal(wx.ID_OK)
 
     def get_proxy(self) -> str | None:
         value = self.proxy_ctrl.GetValue().strip()
         return value or None
+
+    def get_proxy_mode(self) -> str:
+        index = self.mode_choice.GetSelection()
+        if index == wx.NOT_FOUND or index < 0:
+            return PROXY_MODE_AUTO
+        return normalize_proxy_mode(self.mode_choice.GetString(index))

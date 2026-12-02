@@ -17,8 +17,19 @@ from chaddr.profile import (
     parse_history_addr_args,
 )
 from chaddr.profile_lexer import parse_shell_words
-from chaddr.proxy import ensure_boto_importable
+from chaddr.config import get_last_profile, persist_last_profile
+from chaddr.proxy import (
+    ensure_boto_importable,
+    host_needs_proxy,
+    normalize_proxy_mode,
+    requests_proxies,
+)
 from chaddr.public_ip import _pick_majority, fetch_public_ip
+from chaddr.types.gcp_external_ip import (
+    GcpExternalIpHandler,
+    normalize_gcp_nic,
+    parse_gcp_zone,
+)
 
 
 class AddressTests(unittest.TestCase):
@@ -97,7 +108,7 @@ class PublicIpTests(unittest.TestCase):
     def test_fetch_majority_and_progress(self) -> None:
         progress_calls: list[tuple[int, int]] = []
 
-        def fake_fetch(name: str, url: str, proxy, timeout: float):
+        def fake_fetch(name: str, url: str, proxy, timeout: float, proxy_mode=None):
             mapping = {
                 "aws-checkip": "203.0.113.10",
                 "ipify": "203.0.113.10",
@@ -121,7 +132,7 @@ class PublicIpTests(unittest.TestCase):
         self.assertEqual(progress_calls[-1][0], progress_calls[-1][1])
 
     def test_fetch_tie_raises(self) -> None:
-        def fake_fetch(name: str, url: str, proxy, timeout: float):
+        def fake_fetch(name: str, url: str, proxy, timeout: float, proxy_mode=None):
             if name in ("aws-checkip", "ipify"):
                 return name, "203.0.113.1"
             if name in ("icanhazip", "ident.me"):
@@ -132,6 +143,86 @@ class PublicIpTests(unittest.TestCase):
             with self.assertRaises(RuntimeError) as ctx:
                 fetch_public_ip(total_timeout=2.0, stagger=0.0)
         self.assertIn("consensus", str(ctx.exception).lower())
+
+
+class ProxyModeTests(unittest.TestCase):
+    def test_normalize_and_blocked_hosts(self) -> None:
+        self.assertEqual(normalize_proxy_mode(None), "auto")
+        self.assertEqual(normalize_proxy_mode("ALWAYS"), "always")
+        self.assertTrue(host_needs_proxy("compute.googleapis.com", "auto"))
+        self.assertTrue(host_needs_proxy("www.youtube.com", "auto"))
+        self.assertFalse(host_needs_proxy("ecs.cn-hangzhou.aliyuncs.com", "auto"))
+        self.assertTrue(host_needs_proxy("ecs.cn-hangzhou.aliyuncs.com", "always"))
+
+    def test_requests_proxies_auto(self) -> None:
+        proxy = "http://127.0.0.1:8118"
+        self.assertIsNotNone(
+            requests_proxies(proxy, "auto", host="compute.googleapis.com")
+        )
+        self.assertIsNone(requests_proxies(proxy, "auto", host="api.aliyun.com"))
+        self.assertIsNotNone(requests_proxies(proxy, "always", host="api.aliyun.com"))
+
+
+class LastProfileConfigTests(unittest.TestCase):
+    def test_persist_and_read_last_profile(self) -> None:
+        import tempfile
+        from pathlib import Path
+
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "chaddr.conf"
+            path.write_text("{}\n", encoding="utf-8")
+            self.assertIsNone(get_last_profile(path))
+            persist_last_profile(path, "jp1")
+            self.assertEqual(get_last_profile(path), "jp1")
+            persist_last_profile(path, "")
+            self.assertIsNone(get_last_profile(path))
+
+
+class GcpExternalIpTests(unittest.TestCase):
+    def test_parse_gcp_zone(self) -> None:
+        self.assertEqual(parse_gcp_zone("asia-northeast1-b"), ("asia-northeast1-b", "asia-northeast1"))
+        self.assertEqual(parse_gcp_zone("us-central1-a"), ("us-central1-a", "us-central1"))
+        self.assertEqual(parse_gcp_zone("asia-northeast1"), ("", "asia-northeast1"))
+        self.assertEqual(parse_gcp_zone(""), ("", ""))
+
+    def test_normalize_gcp_nic(self) -> None:
+        self.assertEqual(normalize_gcp_nic("nic0"), "nic0")
+        self.assertEqual(normalize_gcp_nic("ens4"), "nic0")
+        self.assertEqual(normalize_gcp_nic("ens5"), "nic1")
+        self.assertEqual(normalize_gcp_nic(""), "")
+
+    def test_bindings_for_reallocate_nic_vs_instance(self) -> None:
+        import logging
+
+        handler = GcpExternalIpHandler(
+            config={"from_type": "gcp nic", "nic": "nic0"},
+            options={},
+            proxy=None,
+            logger=logging.getLogger("test"),
+        )
+        bindings = [
+            {"public_ip": "203.0.113.10", "network_interface_id": "nic0"},
+            {"public_ip": "198.51.100.4", "network_interface_id": "nic0"},
+        ]
+        self.assertEqual(handler._bindings_for_reallocate(bindings), bindings)
+
+        handler.config["from_type"] = "gcp"
+        handler.config.pop("nic", None)
+        from chaddr.address import SpareFromAddresses
+
+        handler.set_spare_from_addresses(SpareFromAddresses(ipv4=["203.0.113.10"]))
+        matched = handler._bindings_for_reallocate(bindings)
+        self.assertEqual(len(matched), 1)
+        self.assertEqual(matched[0]["public_ip"], "203.0.113.10")
+
+        handler.set_spare_from_addresses(SpareFromAddresses())
+        self.assertEqual(handler._bindings_for_reallocate(bindings), [])
+
+    def test_handler_registered(self) -> None:
+        from chaddr.types import get_handler_class
+
+        self.assertIs(get_handler_class("gcp external ip"), GcpExternalIpHandler)
+        self.assertIs(get_handler_class("GCP External IP"), GcpExternalIpHandler)
 
 
 class BotoImportShieldTests(unittest.TestCase):

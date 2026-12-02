@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from chaddr.proxy import boto_config, ensure_boto_importable
+from chaddr.proxy import boto_config, ensure_boto_importable, normalize_proxy_mode
 from chaddr.types.base import (
     AddressTypeHandler,
     DiagnoseItem,
@@ -42,10 +42,16 @@ class AwsElasticIpHandler(AddressTypeHandler):
         if access_key and secret_key:
             kwargs["aws_access_key_id"] = access_key
             kwargs["aws_secret_access_key"] = secret_key
-        config = boto_config(self.proxy)
+        mode = normalize_proxy_mode(self.options.get("proxy_mode"))
+        region = self._resolve_region()
+        config = boto_config(
+            self.proxy,
+            mode,
+            host=f"ec2.{region}.amazonaws.com" if region else "ec2.amazonaws.com",
+        )
         if config:
             kwargs["config"] = config
-        return boto3.client("ec2", region_name=self._resolve_region(), **kwargs)
+        return boto3.client("ec2", region_name=region, **kwargs)
 
     def _nic_id(self) -> str:
         return (

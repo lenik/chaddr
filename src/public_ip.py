@@ -11,7 +11,7 @@ from collections.abc import Callable
 
 import requests
 
-from chaddr.proxy import requests_proxies
+from chaddr.proxy import normalize_proxy_mode, requests_proxies
 
 # Ordered by reliability / IPv4 specificity. Started with a small stagger;
 # replies within the total deadline are majority-voted.
@@ -71,14 +71,20 @@ def _parse_ipv4(text: str) -> str:
     return ip
 
 
-def _fetch_from_provider(name: str, url: str, proxy: str | None, timeout: float) -> tuple[str, str]:
+def _fetch_from_provider(
+    name: str,
+    url: str,
+    proxy: str | None,
+    timeout: float,
+    proxy_mode: str | None = None,
+) -> tuple[str, str]:
     # Separate connect/read so a stuck connect fails sooner than a slow body.
     connect = max(min(timeout, 3.0), 0.05)
     read = max(timeout, 0.05)
     response = requests.get(
         url,
         timeout=(connect, read),
-        proxies=requests_proxies(proxy),
+        proxies=requests_proxies(proxy, normalize_proxy_mode(proxy_mode), url=url),
         headers={"User-Agent": "chaddr/1.0", "Accept": "text/plain"},
     )
     response.raise_for_status()
@@ -91,6 +97,7 @@ def _fetch_with_wall_clock(
     url: str,
     proxy: str | None,
     timeout: float,
+    proxy_mode: str | None = None,
 ) -> tuple[str, str]:
     """Run the HTTP fetch in a daemon thread so DNS hangs cannot outlive *timeout*.
 
@@ -102,7 +109,7 @@ def _fetch_with_wall_clock(
 
     def run() -> None:
         try:
-            box["ok"] = _fetch_from_provider(name, url, proxy, timeout)
+            box["ok"] = _fetch_from_provider(name, url, proxy, timeout, proxy_mode)
         except Exception as exc:  # noqa: BLE001 — surfaced to caller
             box["err"] = exc
 
@@ -146,6 +153,7 @@ def fetch_public_ip(
     proxy: str | None = None,
     timeout: float | None = None,
     *,
+    proxy_mode: str | None = None,
     total_timeout: float = DEFAULT_TOTAL_TIMEOUT,
     stagger: float = DEFAULT_STAGGER,
     per_request_cap: float = DEFAULT_PER_REQUEST_CAP,
@@ -206,7 +214,9 @@ def fetch_public_ip(
             return
         attempt_timeout = min(remaining, per_request_cap)
         try:
-            provider, ip = _fetch_with_wall_clock(name, url, proxy, attempt_timeout)
+            provider, ip = _fetch_with_wall_clock(
+                name, url, proxy, attempt_timeout, proxy_mode
+            )
             with lock:
                 if accepting and time.monotonic() <= deadline_at:
                     votes.append((provider, ip))

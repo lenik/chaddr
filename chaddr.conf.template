@@ -3,6 +3,8 @@
   "_usage": "chaddr -c /path/to/chaddr.conf [profile...]",
 
   "proxy": "",
+  "proxy_mode": "auto",
+  "last_profile": "",
 
   "aws_access_key_id": "",
   "aws_secret_access_key": "",
@@ -18,6 +20,10 @@
 
   "aliyun_access_key_id": "",
   "aliyun_access_key_secret": "",
+
+  "gcp_project": "",
+  "gcp_credentials": "",
+  "_gcp_credentials_note": "Optional service-account JSON path. When empty, reuse ADC or gcloud auth login.",
 
   "router_password": ""
 }

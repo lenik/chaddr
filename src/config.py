@@ -81,7 +81,33 @@ def load_config(explicit: str | None = None) -> tuple[dict[str, str], str | None
     proxy = options.pop("proxy", None) or None
     if proxy == "":
         proxy = None
+    # GUI preference — not a credential/handler option.
+    options.pop("last_profile", None)
+    from chaddr.proxy import normalize_proxy_mode
+
+    options["proxy_mode"] = normalize_proxy_mode(options.get("proxy_mode"))
     return options, proxy, path
+
+
+def get_last_profile(config_path: Path | None) -> str | None:
+    if config_path is None or not config_path.is_file():
+        return None
+    try:
+        raw = load_config_raw(config_path)
+    except (OSError, ValueError, json.JSONDecodeError):
+        return None
+    value = raw.get("last_profile")
+    if not isinstance(value, str):
+        return None
+    name = value.strip()
+    return name or None
+
+
+def persist_last_profile(config_path: Path | None, profile_name: str | None) -> None:
+    if config_path is None:
+        return
+    name = (profile_name or "").strip()
+    save_config(config_path, {"last_profile": name or None})
 
 
 def load_config_raw(path: Path) -> dict[str, Any]:
@@ -185,7 +211,12 @@ def resolve_client_ip(
         return None, ""
 
     try:
-        ip, source = fetch_public_ip(proxy, progress=progress, logger=log)
+        ip, source = fetch_public_ip(
+            proxy,
+            proxy_mode=options.get("proxy_mode"),
+            progress=progress,
+            logger=log,
+        )
     except Exception as exc:
         log.warning("Could not fetch public IP: %s", exc)
         options.pop("client_ip", None)

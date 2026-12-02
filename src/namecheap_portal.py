@@ -9,7 +9,7 @@ from datetime import datetime, timezone
 
 import requests
 
-from chaddr.proxy import requests_proxies
+from chaddr.proxy import normalize_proxy_mode, requests_proxies
 
 _USER_AGENT = "Mozilla/5.0 (compatible; chaddr/1.0; +https://github.com/chaddr)"
 _CSRF_RE = re.compile(r'<input type="hidden" id="x-ncpl-csrfvalue" value="(.+?)"')
@@ -45,10 +45,14 @@ def _api_url(page: str) -> str:
     return f"/api/v1/ncpl/apiaccess/ui/{page}"
 
 
-def _session(proxy: str | None) -> requests.Session:
+def _session(proxy: str | None, proxy_mode: str | None = None) -> requests.Session:
     session = requests.Session()
     session.headers.update({"User-Agent": _USER_AGENT})
-    proxies = requests_proxies(proxy)
+    proxies = requests_proxies(
+        proxy,
+        normalize_proxy_mode(proxy_mode),
+        host="ap.www.namecheap.com",
+    )
     if proxies:
         session.proxies.update(proxies)
     return session
@@ -158,9 +162,10 @@ def get_whitelisted_ips(
     password: str,
     *,
     proxy: str | None = None,
+    proxy_mode: str | None = None,
     sandbox: bool = False,
 ) -> list[WhitelistedIp]:
-    session = _session(proxy)
+    session = _session(proxy, proxy_mode)
     _login_www(session, username, password, sandbox)
     ap_host = _ap_host(sandbox)
     token = _fetch_csrf(session, ap_host)
@@ -184,13 +189,14 @@ def add_whitelisted_ip(
     *,
     name: str | None = None,
     proxy: str | None = None,
+    proxy_mode: str | None = None,
     sandbox: bool = False,
 ) -> None:
     if not name:
         stamp = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
         name = f"chaddr {stamp}".replace(":", "-")
 
-    session = _session(proxy)
+    session = _session(proxy, proxy_mode)
     _login_www(session, username, password, sandbox)
     ap_host = _ap_host(sandbox)
     token = _fetch_csrf(session, ap_host)
@@ -213,13 +219,16 @@ def ensure_client_ip_whitelisted(
     client_ip: str,
     *,
     proxy: str | None = None,
+    proxy_mode: str | None = None,
     sandbox: bool = False,
     entry_name: str | None = None,
     logger: logging.Logger | None = None,
 ) -> bool:
     """Return True if client_ip is already whitelisted or was added successfully."""
     log = logger or logging.getLogger("chaddr")
-    existing = get_whitelisted_ips(username, password, proxy=proxy, sandbox=sandbox)
+    existing = get_whitelisted_ips(
+        username, password, proxy=proxy, proxy_mode=proxy_mode, sandbox=sandbox
+    )
     for row in existing:
         if row.ip_address == client_ip:
             log.info("Namecheap API whitelist already contains client IP %s (%s)", client_ip, row.name)
@@ -238,6 +247,7 @@ def ensure_client_ip_whitelisted(
         client_ip,
         name=label,
         proxy=proxy,
+        proxy_mode=proxy_mode,
         sandbox=sandbox,
     )
     return True

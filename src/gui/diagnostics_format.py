@@ -74,4 +74,8 @@ def _renew_line(diag: DiagnoseResult) -> str:
         return f"  [Renew] Releases and allocates a new AWS Elastic IP{suffix}"
     if type_name == "aliyun elastic ip":
         return "  [Renew] Releases and allocates a new Aliyun Elastic IP"
+    if type_name == "gcp external ip":
+        region = diag_item_detail(diag, "region")
+        suffix = f" in {region}" if region else ""
+        return f"  [Renew] Replaces the GCP external IP access config{suffix}"
     return f"  [Renew] Reallocates {type_name}"

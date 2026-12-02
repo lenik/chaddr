@@ -7,7 +7,7 @@ import xml.etree.ElementTree as ET
 import requests
 
 from chaddr.namecheap_portal import ensure_client_ip_whitelisted, is_portal_whitelist_enabled
-from chaddr.proxy import requests_proxies
+from chaddr.proxy import normalize_proxy_mode, requests_proxies
 from chaddr.types.base import AddressTypeHandler, DiagnoseItem, DiagnoseResult, AddressSet, is_ipv4
 
 
@@ -95,6 +95,7 @@ class RegisteredNameserverHandler(AddressTypeHandler):
             password,
             client_ip,
             proxy=self.proxy,
+            proxy_mode=self.options.get("proxy_mode"),
             sandbox=sandbox,
             entry_name=entry_name,
             logger=self.logger,
@@ -111,7 +112,11 @@ class RegisteredNameserverHandler(AddressTypeHandler):
                 url,
                 params=params,
                 timeout=60,
-                proxies=requests_proxies(self.proxy),
+                proxies=requests_proxies(
+                    self.proxy,
+                    normalize_proxy_mode(self.options.get("proxy_mode")),
+                    url=url,
+                ),
             )
             response.raise_for_status()
             root = ET.fromstring(response.text)

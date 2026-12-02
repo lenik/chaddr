@@ -526,12 +526,24 @@ class OperationsMixin:
                 for diag in result.diagnose_results:
                     self.logger.error("  [%s] %s: %s", diag.type_name, diag.summary, ", ".join(diag.addresses))
 
-    def apply_proxy(self, proxy: str | None, save_to_config: bool = False) -> None:
+    def apply_proxy(
+        self,
+        proxy: str | None,
+        save_to_config: bool = False,
+        *,
+        proxy_mode: str | None = None,
+    ) -> None:
         self.proxy = proxy
+        if proxy_mode is not None:
+            self.cli_options["proxy_mode"] = proxy_mode
+        mode = self.cli_options.get("proxy_mode")
         restore_proxy_env(self._proxy_backup)
-        self._proxy_backup = apply_proxy_env(proxy)
+        self._proxy_backup = apply_proxy_env(proxy, mode)
         if save_to_config and self.config_path:
-            save_config(self.config_path, {"proxy": proxy or ""})
+            updates = {"proxy": proxy or ""}
+            if proxy_mode is not None:
+                updates["proxy_mode"] = proxy_mode
+            save_config(self.config_path, updates)
             self.logger.info("Saved proxy to %s", self.config_path)
         # Proxy change can alter egress IP; drop cached client IP and rediscover.
         self.cli_options.pop("client_ip", None)

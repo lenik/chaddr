@@ -6,6 +6,7 @@ from pathlib import Path
 
 import wx
 
+from chaddr.config import get_last_profile, persist_last_profile
 from chaddr.profile import (
     AddrHistoryRecord,
     ensure_profile_dir,
@@ -84,7 +85,11 @@ class ProfileListMixin:
         elif initial:
             selected = set(initial)
         else:
-            selected = set(self._profile_names[:1]) if self._profile_names else set()
+            remembered = get_last_profile(getattr(self, "config_path", None))
+            if remembered and remembered in self._profile_names:
+                selected = {remembered}
+            else:
+                selected = set(self._profile_names[:1]) if self._profile_names else set()
         self._clear_profile_selection()
         for index, name in enumerate(self._profile_names):
             if name in selected:
@@ -99,6 +104,8 @@ class ProfileListMixin:
         self._refresh_action_buttons()
         self._refresh_addresses_from_profile()
         self._update_status_bar()
+        if current:
+            self._persist_last_profile(current[0])
 
     def _selected_profiles(self) -> list[str]:
         return [self._profile_names[i] for i in self._selected_profile_indices()]
@@ -154,6 +161,15 @@ class ProfileListMixin:
         profile = load_profile(name)
         return profile.with_selected_instructions(self.instructions_panel.selected_keys())
 
+    def _persist_last_profile(self, name: str | None) -> None:
+        path = getattr(self, "config_path", None)
+        if path is None:
+            return
+        try:
+            persist_last_profile(path, name)
+        except OSError as exc:
+            self.logger.warning("Could not save last_profile: %s", exc)
+
     def _on_profile_selection(self, _evt) -> None:
         selected = self._selected_profiles()
         self.profile_status_label.SetLabel(
@@ -165,6 +181,8 @@ class ProfileListMixin:
         self._refresh_action_buttons()
         self._refresh_addresses_from_profile()
         self._update_status_bar()
+        if selected:
+            self._persist_last_profile(selected[0])
 
     def _refresh_manual_mode(self) -> None:
         self._refresh_action_buttons()

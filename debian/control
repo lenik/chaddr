@@ -1,7 +1,7 @@
 Source: chaddr
 Section: net
 Priority: optional
-Maintainer: Lenik (谢继雷) <lenik@bodz.net>
+Maintainer: Lenik (谢继雷) <chaddr@bodz.net>
 Build-Depends: debhelper-compat (= 13),
                meson,
                ninja-build,
@@ -17,6 +17,7 @@ Package: chaddr
 Architecture: all
 Depends: python3 (>= 3.11),
          python3-boto3,
+         python3-google-auth,
          python3-paramiko,
          python3-requests,
          python3-socks,
@@ -25,10 +26,10 @@ Depends: python3 (>= 3.11),
          ${misc:Depends}
 Recommends: bash-completion
 Description: change or reallocate profile-managed IP addresses
- chaddr coordinates updates across AWS/Aliyun Elastic IP, Namecheap
- registered nameservers, hosts files, BIND zone databases, and OpenWrt
- router Shadowsocks remote servers from declarative profile files.
- It provides a wxWidgets GUI and a scriptable CLI.
+ chaddr coordinates updates across AWS/Aliyun Elastic IP, GCP external
+ IP, Namecheap registered nameservers, hosts files, BIND zone databases,
+ and OpenWrt router Shadowsocks remote servers from declarative profile
+ files. It provides a wxWidgets GUI and a scriptable CLI.
  .
  Protected file updates from the GUI may prompt for elevation through
  pkexec, gksudo, or kdesudo.

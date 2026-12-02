@@ -1,9 +1,9 @@
 # chaddr
 
 Change or reallocate IP addresses defined in profile files. chaddr coordinates
-AWS and Aliyun Elastic IPs, Namecheap registered nameservers, `/etc/hosts` (and
-similar files), BIND zone databases, and OpenWrt Shadowsocks remote servers from
-a single profile.
+AWS/Aliyun Elastic IPs, GCP external IPs, Namecheap registered nameservers,
+`/etc/hosts` (and similar files), BIND zone databases, and OpenWrt Shadowsocks
+remote servers from a single profile.
 
 Homepage: https://github.com/lenik/chaddr
 
@@ -22,7 +22,7 @@ Homepage: https://github.com/lenik/chaddr
 
 - Python 3.11+
 - wxPython 4.2+ (GUI)
-- boto3, requests, PySocks, paramiko (for `type: router`)
+- boto3, requests, PySocks, paramiko (for `type: router`); google-auth only if using GCP ADC
 
 On Debian/Ubuntu you can install dependencies with:
 
@@ -68,11 +68,14 @@ Copy `chaddr.conf.template` to `chaddr.conf` in the project directory or to
 | Key | Purpose |
 |-----|---------|
 | `proxy` | HTTP/SOCKS proxy URL |
+| `proxy_mode` | `auto` (default: only blocked hosts like Google) or `always` |
 | `aws_access_key_id`, `aws_secret_access_key` | AWS credentials |
 | `namecheap_api_key`, `namecheap_username`, `namecheap_password` | Namecheap API and portal |
 | `namecheap_whitelist` | `disabled` (default) or `portal` |
 | `client_ip`, `client_ip_expire` | Cached public IP (auto-detected, 1h TTL) |
 | `aliyun_access_key_id`, `aliyun_access_key_secret` | Aliyun credentials |
+| `gcp_project`, `gcp_credentials` | GCP project id; optional SA JSON (else ADC / `gcloud auth login`) |
+| `last_profile` | Last GUI profile selection (restored on restart) |
 
 Pass `-c /path/to/chaddr.conf` or set credentials via profile `# option --key`
 comments.
@@ -95,6 +98,9 @@ region: us-east-1
 
 type: aliyun elastic ip
 region: cn-hangzhou
+
+type: gcp external ip
+region: asia-northeast1-b
 
 type: registered nameserver
 api: namecheap
@@ -123,6 +129,7 @@ Supported `type` values:
 |------|--------|
 | `aws elastic ip` | Diagnose, renew (reallocate EIP) |
 | `aliyun elastic ip` | Diagnose, renew |
+| `gcp external ip` | Diagnose, renew (replace GCE external IP) |
 | `registered nameserver` | Diagnose, apply (Namecheap glue NS by `ns:` name) |
 | `hosts file` | Diagnose, apply (replace old IP in file) |
 | `zone file` | Diagnose, apply (replace A record IP) |
@@ -133,13 +140,14 @@ Add `optional: true` on any `type:` block to list it in the GUI Instructions tab
 deselected by default (CLI still runs it unless filtered).
 
 Use `from: resolve` with `resolve: hostname` to discover current addresses.
-Optional `from: ec2 nic` / `from: aliyun nic` (with `nic:` ENI id), or
-`from: ec2` / `from: aliyun` (aliases: `ec2 instance`, `aliyun instance`, with
-`instance:` ID) read public IPv4 from the matching elastic-IP resource block.
-Prefer NIC scope when an instance has multiple ENIs. Instance-scope renew only
+Optional `from: ec2 nic` / `from: aliyun nic` (with `nic:` ENI id),
+`from: gcp nic` (with `nic:` `nic0`/`nic1` — Compute API name, not guest `ens4`),
+or `from: ec2` / `from: aliyun` / `from: gcp` (aliases: `… instance`, with
+`instance:` ID) read public IPv4 from the matching cloud resource block.
+Prefer NIC scope when an instance has multiple NICs. Instance-scope renew only
 updates public IPs that also appear in `history-addr` / `addr-history` (or GUI spare/old-ip).
 Renew keeps each EIP on the same private address slot (primary or secondary).
-GUI address sources are labeled `ec2`, `ec2 nic`, `aliyun`, `aliyun nic`.
+GUI address sources are labeled `ec2`, `ec2 nic`, `aliyun`, `aliyun nic`, `gcp`, `gcp nic`.
 A profile may contain multiple `from:` blocks; each contributes candidate
 addresses.
 
@@ -222,6 +230,9 @@ uninstalled launcher uses `build/pythonpath/chaddr` → `src`.
 meson setup build
 meson compile -C build
 sudo meson install -C build
+
+# Live debug: symlink /usr/bin/chaddr and the Python package at this build tree
+sudo ninja -C build install-debug
 ```
 
 Useful options (see `meson configure build/`):

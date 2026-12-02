@@ -95,9 +95,14 @@ ____
   Use the public IPv4 of an Aliyun ECS instance as a from-source address. Requires a matching *aliyun elastic ip* resource block (for *region:*).
 *from: aliyun nic*::
   Aliyun ENI-scoped from-source (same *nic:* keys as *from: ec2 nic*).
+*from: gcp* +
+*from: gcp instance*::
+  Use public IPv4 on a GCE instance (every NIC). Renew only reallocates external IPs that also appear in *history-addr* / *addr-history* (or GUI spare/old-ip). Requires a matching *gcp external ip* resource block (for *region:* / zone).
+*from: gcp nic*::
+  GCE network-interface scope. *nic:* is the Compute API name (*nic0*, *nic1*, …), not the guest OS device (*ens4*). Guest names *ens4*/*ens5* are accepted as aliases of *nic0*/*nic1*. Requires a matching *gcp external ip* block.
 *instance: ⟨ID⟩*::
   *instance_id: ⟨ID⟩*;;
-    EC2 or ECS instance ID. When omitted (and no *nic:* is set), the cloud handler searches running instances in the configured region.
+    EC2, ECS, or GCE instance ID/name. When omitted (and no *nic:* is set), the cloud handler searches running instances in the configured region/zone.
 
 Example:
 
@@ -108,7 +113,14 @@ instance: i-0123456789abcdef0
 ....
 ____
 
-GUI address sources use the short labels *ec2*, *ec2 nic*, *aliyun*, and *aliyun nic* (not a generic *instance* label). *from: ec2 instance* is accepted as an alias of *from: ec2*; *from: aliyun instance* aliases *from: aliyun*.
+____
+....
+from: gcp nic
+nic: nic0
+....
+____
+
+GUI address sources use the short labels *ec2*, *ec2 nic*, *aliyun*, *aliyun nic*, *gcp*, and *gcp nic* (not a generic *instance* label). *from: ec2 instance* is accepted as an alias of *from: ec2*; *from: aliyun instance* aliases *from: aliyun*; *from: gcp instance* aliases *from: gcp*.
 
 == CLI OPTIONS IN PROFILES
 
@@ -151,6 +163,23 @@ Diagnose and renew (reallocate) an Aliyun Elastic IP.
     Optional ECS instance ID. When omitted, the handler searches running instances.
 
 Requires Aliyun credentials in _chaddr.conf_.
+
+=== gcp external ip
+
+Diagnose and renew (reallocate) a GCP Compute Engine external IPv4.
+
+*region: ⟨ZONE⟩*::
+  *zone: ⟨ZONE⟩*;;
+    GCE *zone* id (for example _asia-northeast1-b_). The key name *region:* matches AWS/Aliyun profiles; the value must be a zone because GCE instance APIs are zonal. A bare region without a zone letter is rejected.
+*project: ⟨PROJECT⟩*::
+  Optional project id override. Default: *gcp_project* in _chaddr.conf_ (or ADC project).
+*instance: ⟨NAME⟩*::
+  *instance_id: ⟨NAME⟩*;;
+    Optional GCE instance name. When omitted, the handler searches running instances in the zone.
+
+Renew deletes the current access config and adds a new one (ephemeral), or reserves a new static address when the current IP is a reserved Address resource.
+
+Requires *gcp_project* in _chaddr.conf_ (or profile *project:*). Optional *gcp_credentials* service-account JSON; when unset, reuses Application Default Credentials or `gcloud auth login`.
 
 === registered nameserver
 
@@ -263,7 +292,7 @@ ____
 *Diagnose*::
   All supported types.
 *Renew (reallocate)*::
-  *aws elastic ip* and *aliyun elastic ip* only.
+  *aws elastic ip*, *aliyun elastic ip*, and *gcp external ip* only.
 *Apply (manual IP change)*::
   *registered nameserver ,* **hosts**file**,** **zone**file**,** *file*, *changelog*, and *router*.
 
@@ -286,6 +315,9 @@ region: us-east-1
 
 type: aliyun elastic ip
 region: cn-hangzhou
+
+type: gcp external ip
+region: asia-northeast1-b
 
 type: registered nameserver
 api: namecheap

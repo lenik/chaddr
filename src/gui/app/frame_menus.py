@@ -83,9 +83,18 @@ class FileMenuMixin:
             )
 
     def _on_preferences(self, _evt) -> None:
-        dialog = PreferencesDialog(self, self.proxy, self.config_path)
+        dialog = PreferencesDialog(
+            self,
+            self.proxy,
+            self.config_path,
+            proxy_mode=self.cli_options.get("proxy_mode"),
+        )
         if dialog.ShowModal() == wx.ID_OK:
-            self.apply_proxy(dialog.get_proxy(), save_to_config=False)
+            self.apply_proxy(
+                dialog.get_proxy(),
+                save_to_config=False,
+                proxy_mode=dialog.get_proxy_mode(),
+            )
         dialog.Destroy()
 
     def _on_toggle_syntax(self, _evt) -> None:

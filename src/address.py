@@ -62,7 +62,9 @@ class SpareFromAddresses:
         return cls(ipv4=ipv4, ipv6=ipv6)
 
 
-CLOUD_ADDRESS_SOURCES = frozenset({"ec2", "ec2 nic", "aliyun", "aliyun nic", "instance"})
+CLOUD_ADDRESS_SOURCES = frozenset(
+    {"ec2", "ec2 nic", "aliyun", "aliyun nic", "gcp", "gcp nic", "instance"}
+)
 SPARE_SOURCES = frozenset({"old-ip", "history", "resolve"}) | CLOUD_ADDRESS_SOURCES
 PROFILE_AUTO_SOURCES = frozenset({"old-ip", "history", "resolve"}) | CLOUD_ADDRESS_SOURCES
 
@@ -126,7 +128,15 @@ class AddressEntry:
         source = source_part[:-1].strip()
         address = address.strip()
         detail = ""
-        for prefix in ("ec2 nic:", "aliyun nic:", "ec2:", "aliyun:", "instance:"):
+        for prefix in (
+            "ec2 nic:",
+            "aliyun nic:",
+            "gcp nic:",
+            "ec2:",
+            "aliyun:",
+            "gcp:",
+            "instance:",
+        ):
             if source.startswith(prefix):
                 detail = source[len(prefix) :].strip()
                 source = prefix[:-1]
