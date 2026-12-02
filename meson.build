@@ -205,6 +205,18 @@ run_target(
     ],
 )
 
+# Symlink /usr/{bin,lib/...}/chaddr at this build tree for live debugging.
+# Requires root: `sudo ninja -C build install-debug`
+run_target(
+    'install-debug',
+    command: [
+        find_program('sh'),
+        meson.project_source_root() / 'scripts' / 'install-debug.sh',
+        meson.project_source_root(),
+        meson.project_build_root(),
+    ],
+)
+
 asciidoctor = find_program('asciidoctor', required: true)
 
 mandir = prefix / get_option('mandir')
